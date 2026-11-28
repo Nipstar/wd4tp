@@ -279,7 +279,7 @@ export function Page() {
                                     </div>
                                 </div>
                                 <Button asChild className="w-full border-2 border-brand-amber text-brand-amber hover:bg-brand-amber/10 font-bold h-12 bg-transparent">
-                                    <a href="tel:443330389960">
+                                    <a href="tel:+447723488012">
                                         Call our AI &rarr;
                                     </a>
                                 </Button>
