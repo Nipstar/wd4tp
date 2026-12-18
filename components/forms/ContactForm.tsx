@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Loader2, CheckCircle2 } from 'lucide-react'
+import { TurnstileField, LEAD_DOMAIN } from '@/components/forms/TurnstileField'
+
+const WEBHOOK = 'https://auto.juxtarank.com/webhook/antek-network-lead'
 
 type ContactFormData = {
     name: string;
@@ -10,6 +13,8 @@ type ContactFormData = {
     trade: string;
     interest: string;
     message: string;
+    website: string; // honeypot
+    consent: boolean;
 }
 
 const TRADES = ['Electrician', 'Plumber', 'Roofer', 'Builder', 'Landscaper', 'Carpenter', 'Plasterer', 'Other']
@@ -24,6 +29,8 @@ export function ContactForm() {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSuccess, setIsSuccess] = useState(false)
     const [errorMsg, setErrorMsg] = useState('')
+    const [token, setToken] = useState('')
+    const [resetKey, setResetKey] = useState(0)
 
     const { register, handleSubmit, formState: { errors } } = useForm<ContactFormData>()
 
@@ -31,27 +38,45 @@ export function ContactForm() {
         setIsSubmitting(true)
         setErrorMsg('')
 
+        if (!token) {
+            setErrorMsg('The security check has not finished. Wait a moment and try again.')
+            setIsSubmitting(false)
+            return
+        }
+
         try {
-            const webhookUrl = import.meta.env.VITE_CONTACT_WEBHOOK_URL
-            if (!webhookUrl) throw new Error('Webhook URL not configured.')
-
-            const response = await fetch(webhookUrl, {
+            const interest = INTERESTS.find(i => i.value === data.interest)?.label ?? ''
+            const q = new URLSearchParams(window.location.search)
+            const response = await fetch(WEBHOOK, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    source: 'Contact Form',
-                    ...data,
-                    timestamp: new Date().toISOString()
-                })
+                    name: data.name,
+                    phone: data.phone,
+                    email: data.email,
+                    need: interest,
+                    message: [data.trade && `Trade: ${data.trade}`, data.message].filter(Boolean).join('\n'),
+                    website: data.website ?? '',
+                    consent: 'yes',
+                    site: LEAD_DOMAIN,
+                    source: 'webdesignfortradespeople',
+                    site_type: 'webdesign',
+                    package: 'none',
+                    page_url: window.location.href,
+                    utm_source: q.get('utm_source') ?? '',
+                    utm_medium: q.get('utm_medium') ?? '',
+                    utm_campaign: q.get('utm_campaign') ?? '',
+                    cf_turnstile_response: token,
+                }),
             })
-
-            if (!response.ok) throw new Error('Failed to submit form')
+            const json = await response.json().catch(() => ({}))
+            if (response.status !== 200 || json.ok !== true) throw new Error('refused')
 
             setIsSuccess(true)
         } catch {
-            setErrorMsg('Something went wrong. Please try calling or emailing us directly instead.')
+            setErrorMsg('That did not send. Please try again, or call 07723 488012.')
+            setToken('')
+            setResetKey(k => k + 1)
         } finally {
             setIsSubmitting(false)
         }
@@ -144,11 +169,24 @@ export function ContactForm() {
                     />
                 </div>
 
+                <div className="hidden" aria-hidden="true">
+                    <label htmlFor="website">Website</label>
+                    <input id="website" type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
+                </div>
+
                 {errorMsg && (
                     <div role="alert" className="bg-red-50 text-red-600 p-4 rounded-lg text-sm border border-red-200">
                         {errorMsg}
                     </div>
                 )}
+
+                <label className="flex items-start gap-3 text-sm text-brand-slate">
+                    <input type="checkbox" className="mt-1 h-4 w-4" {...register('consent', { required: 'Please tick to agree' })} />
+                    <span>I agree to be contacted about my enquiry. <a href="/privacy" className="underline">Privacy policy</a></span>
+                </label>
+                {errors.consent && <p role="alert" className="text-red-500 text-sm">{errors.consent.message}</p>}
+
+                <TurnstileField onToken={setToken} resetKey={resetKey} />
 
                 <Button
                     type="submit"
