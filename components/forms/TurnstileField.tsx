@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // Public Turnstile site key for the live domain; Cloudflare's always-pass test key everywhere else.
-const LIVE_KEY = 'SITE_KEY_TO_FILL'
+const LIVE_KEY = '0x4AAAAAAG2haXa16rRAl6fN'
 const TEST_KEY = '1x00000000000000000000AA'
 export const LEAD_DOMAIN = 'webdesignfortradespeople.co.uk'
 
